@@ -13,7 +13,19 @@ import { SignUpPage } from './components/SignUpPage';
 import { StatisticsView } from './components/StatisticsView';
 import { SubjectsView } from './components/SubjectsView';
 import { WelcomePage } from './components/WelcomePage';
-import { DEFAULT_SETTINGS } from './data/sampleData';
+const DEFAULT_SETTINGS: StudentSettings = {
+  theme: 'dark',
+  profile: {
+    name: 'Student',
+    email: '',
+    dailyGoalHours: 2,
+  },
+  notifications: {
+    dueSoon: true,
+    overdueAlerts: true,
+    dailyDigest: false,
+  },
+};
 import {
   AppRoute,
   Assignment,
@@ -107,7 +119,7 @@ export default function App() {
       }
     }
     setRoute(nextRoute);
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
   const showToast = useCallback((msg: string) => {
@@ -122,7 +134,11 @@ export default function App() {
 
   const loadUserWorkspace = useCallback(
     async (user: AuthUser, token: string | null) => {
-      const data = await fetchPlannerData(token);
+      const data = (await fetchPlannerData(token)) as {
+  subjects?: Subject[];
+  assignments?: Assignment[];
+  settings?: Partial<StudentSettings>;
+};
       skipNextPersistRef.current = true;
       setSubjects(data.subjects);
       setAssignments(data.assignments);
