@@ -2,8 +2,10 @@ import React from 'react';
 import {
   BarChart3,
   BookOpen,
+  Bot,
   CalendarDays,
   CheckSquare,
+  Gamepad2,
   GraduationCap,
   LayoutDashboard,
   LogOut,
@@ -33,6 +35,8 @@ const NAV_ITEMS: {
   { id: NavTab.Subjects, label: 'Subjects', icon: BookOpen },
   { id: NavTab.Calendar, label: 'Calendar', icon: CalendarDays },
   { id: NavTab.Statistics, label: 'Statistics', icon: BarChart3 },
+  { id: NavTab.Tutor, label: 'AI Study Helper', icon: Bot },
+  { id: NavTab.Games, label: 'Learning Games', icon: Gamepad2 },
   { id: NavTab.Settings, label: 'Settings', icon: Settings },
 ];
 

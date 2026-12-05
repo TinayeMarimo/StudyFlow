@@ -6,27 +6,20 @@ import { AssignmentsView } from './components/AssignmentsView';
 import { CalendarView } from './components/CalendarView';
 import { ConfirmModal } from './components/ConfirmModal';
 import { DashboardView } from './components/DashboardView';
+import { LearningGamesView } from './components/LearningGamesView';
 import { LoginPage } from './components/LoginPage';
 import { SettingsView } from './components/SettingsView';
 import { Sidebar } from './components/Sidebar';
 import { SignUpPage } from './components/SignUpPage';
 import { StatisticsView } from './components/StatisticsView';
+import { StudyTutorView } from './components/StudyTutorView';
 import { SubjectsView } from './components/SubjectsView';
 import { WelcomePage } from './components/WelcomePage';
-const DEFAULT_SETTINGS: StudentSettings = {
-  theme: 'dark',
-  profile: {
-    name: 'Student',
-    gradeOrProgram: '',
-    school: '',
-    dailyGoalHours: 2,
-  },
-  notifications: {
-    deadlineReminders: true,
-    overdueAlerts: true,
-    weeklySummary: false,
-  },
-};
+import {
+  LaunchAnimationVariant,
+  WelcomeSplashAnimation,
+} from './components/WelcomeSplashAnimation';
+import { DEFAULT_SETTINGS, DEFAULT_SUBJECTS } from './constants/plannerDefaults';
 import {
   AppRoute,
   Assignment,
@@ -52,7 +45,9 @@ const TAB_TITLES: Record<NavTab, string> = {
   [NavTab.Assignments]: 'Assignments',
   [NavTab.Subjects]: 'Subjects',
   [NavTab.Calendar]: 'Calendar',
-  [NavTab.Statistics]: 'Study Statistics',
+  [NavTab.Statistics]: 'Statistics',
+  [NavTab.Tutor]: 'AI Study Helper',
+  [NavTab.Games]: 'Learning Games',
   [NavTab.Settings]: 'Settings',
 };
 
@@ -99,14 +94,27 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<NavTab>(NavTab.Dashboard);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
 
   const [assignmentModalOpen, setAssignmentModalOpen] = useState(false);
   const [editingAssignment, setEditingAssignment] = useState<Assignment | null>(null);
   const [defaultDueDate, setDefaultDueDate] = useState<string | undefined>(undefined);
   const [defaultSubjectId, setDefaultSubjectId] = useState<string | undefined>(undefined);
+  const [selectedTutorAssignmentId, setSelectedTutorAssignmentId] = useState<
+    string | null
+  >(null);
 
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [welcomeSplash, setWelcomeSplash] = useState<{
+    triggerKey: number;
+    variant: LaunchAnimationVariant;
+    sectionTitle?: string;
+    user: AuthUser;
+    gradeOrProgram: string;
+    school: string;
+    isNewUser: boolean;
+  } | null>(null);
 
   const skipNextPersistRef = useRef(false);
 
@@ -120,7 +128,7 @@ export default function App() {
       }
     }
     setRoute(nextRoute);
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, []);
 
   const showToast = useCallback((msg: string) => {
@@ -134,16 +142,9 @@ export default function App() {
   }, [toastMessage]);
 
   const loadUserWorkspace = useCallback(
-    async (user: AuthUser, token: string | null) => {
-      const data = (await fetchPlannerData(token)) as {
-  subjects?: Subject[];
-  assignments?: Assignment[];
-  settings?: Partial<StudentSettings>;
-};
-      skipNextPersistRef.current = true;
-      setSubjects(data.subjects);
-      setAssignments(data.assignments);
-      setSettings({
+    async (user: AuthUser, token: string | null): Promise<StudentSettings> => {
+      const data = await fetchPlannerData(token);
+      const nextSettings: StudentSettings = {
         ...DEFAULT_SETTINGS,
         ...data.settings,
         profile: {
@@ -155,8 +156,13 @@ export default function App() {
           ...DEFAULT_SETTINGS.notifications,
           ...(data.settings?.notifications || {}),
         },
-      });
+      };
+      skipNextPersistRef.current = true;
+      setSubjects(data.subjects);
+      setAssignments(data.assignments);
+      setSettings(nextSettings);
       setPlannerLoaded(true);
+      return nextSettings;
     },
     []
   );
@@ -215,6 +221,20 @@ export default function App() {
     }
   }, [authChecking, route, currentUser, navigate]);
 
+  useEffect(() => {
+    const handleExpired = () => {
+      setFocusMode(false);
+      setWelcomeSplash(null);
+      setCurrentUser(null);
+      setAuthToken(null);
+      setPlannerLoaded(false);
+      setAuthNotice('Your session has expired. Please log in again.');
+      navigate(AppRoute.Login, true);
+    };
+    window.addEventListener('studyflow:auth-expired', handleExpired);
+    return () => window.removeEventListener('studyflow:auth-expired', handleExpired);
+  }, [navigate]);
+
   // Sync theme class on <html>
   useEffect(() => {
     if (route !== AppRoute.Dashboard) {
@@ -249,20 +269,58 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [currentUser, authToken, plannerLoaded, subjects, assignments, settings]);
 
-  const handleAuthSuccess = async (user: AuthUser, token: string) => {
-    setAuthNotice(null);
-    setCurrentUser(user);
-    setAuthToken(token);
+  const handleAuthSuccess = async (
+    user: AuthUser,
+    token: string,
+    meta?: { isNewUser?: boolean }
+  ) => {
     try {
-      await loadUserWorkspace(user, token);
+      const loadedSettings = await loadUserWorkspace(user, token);
+      setAuthNotice(null);
+      setCurrentUser(user);
+      setAuthToken(token);
       setActiveTab(NavTab.Dashboard);
+      setWelcomeSplash({
+        triggerKey: Date.now(),
+        variant: 'welcome',
+        user,
+        gradeOrProgram: loadedSettings.profile.gradeOrProgram,
+        school: loadedSettings.profile.school,
+        isNewUser: Boolean(meta?.isNewUser),
+      });
       navigate(AppRoute.Dashboard);
     } catch {
       showToast('Could not load planner data. Please try again.');
     }
   };
 
+  const triggerSectionTrail = useCallback(
+    (tab: NavTab, customTitle?: string) => {
+      if (!currentUser) return;
+      setWelcomeSplash({
+        triggerKey: Date.now(),
+        variant: 'section',
+        sectionTitle: customTitle || TAB_TITLES[tab],
+        user: currentUser,
+        gradeOrProgram: settings.profile.gradeOrProgram,
+        school: settings.profile.school,
+        isNewUser: false,
+      });
+    },
+    [currentUser, settings.profile.gradeOrProgram, settings.profile.school]
+  );
+
+  const handleSelectTab = useCallback(
+    (tab: NavTab, customTitle?: string) => {
+      setActiveTab(tab);
+      triggerSectionTrail(tab, customTitle);
+    },
+    [triggerSectionTrail]
+  );
+
   const handleLogout = async () => {
+    setFocusMode(false);
+    setWelcomeSplash(null);
     try {
       await logoutAccount(authToken);
     } catch {
@@ -271,6 +329,7 @@ export default function App() {
     setCurrentUser(null);
     setAuthToken(null);
     setPlannerLoaded(false);
+    setSelectedTutorAssignmentId(null);
     setSubjects([]);
     setAssignments([]);
     setSettings(DEFAULT_SETTINGS);
@@ -375,19 +434,55 @@ export default function App() {
     showToast(`Subject "${name}" updated.`);
   };
 
+  const handleAddAllStandardSubjects = () => {
+    setSubjects((prev) => {
+      const existingNames = new Set(prev.map((s) => s.name.toLowerCase()));
+      const missing = DEFAULT_SUBJECTS.filter(
+        (std) => !existingNames.has(std.name.toLowerCase())
+      );
+      if (missing.length === 0) return prev;
+      showToast(`Added ${missing.length} school ${missing.length === 1 ? 'subject' : 'subjects'}.`);
+      return [...prev, ...missing];
+    });
+  };
+
+  const handleAskAiHelp = (assignment: Assignment) => {
+    setFocusMode(false);
+    setSelectedTutorAssignmentId(assignment.id);
+    handleSelectTab(NavTab.Tutor);
+  };
+
+  useEffect(() => {
+    if (activeTab !== NavTab.Dashboard && focusMode) {
+      setFocusMode(false);
+    }
+  }, [activeTab, focusMode]);
+
   const handleConfirmAction = () => {
     if (!confirmAction) return;
 
     if (confirmAction.type === 'delete-assignment') {
       const target = confirmAction.assignment;
       setAssignments((prev) => prev.filter((a) => a.id !== target.id));
+      if (selectedTutorAssignmentId === target.id) {
+        setSelectedTutorAssignmentId(null);
+      }
       showToast('Assignment deleted.');
     } else if (confirmAction.type === 'delete-subject') {
       const target = confirmAction.subject;
+      if (
+        selectedTutorAssignmentId &&
+        assignments.some(
+          (a) => a.id === selectedTutorAssignmentId && a.subjectId === target.id
+        )
+      ) {
+        setSelectedTutorAssignmentId(null);
+      }
       setSubjects((prev) => prev.filter((s) => s.id !== target.id));
       setAssignments((prev) => prev.filter((a) => a.subjectId !== target.id));
       showToast(`Deleted "${target.name}".`);
     } else if (confirmAction.type === 'clear-all') {
+      setSelectedTutorAssignmentId(null);
       setSubjects([]);
       setAssignments([]);
       setSettings({
@@ -405,6 +500,7 @@ export default function App() {
 
   const handleRestoreSampleData = () => {
     const restored = restoreSamplePlannerData();
+    setSelectedTutorAssignmentId(null);
     setSubjects(restored.subjects);
     setAssignments(restored.assignments);
     showToast('Sample subjects and assignments restored.');
@@ -478,7 +574,11 @@ export default function App() {
           setAuthNotice(null);
           navigate(AppRoute.Login);
         }}
-        onOpenDashboard={() => navigate(AppRoute.Dashboard)}
+        onOpenDashboard={() => {
+          setActiveTab(NavTab.Dashboard);
+          triggerSectionTrail(NavTab.Dashboard);
+          navigate(AppRoute.Dashboard);
+        }}
         onLogOut={handleLogout}
       />
     );
@@ -518,25 +618,37 @@ export default function App() {
   }
 
   if (!currentUser) {
-    return null;
+    return (
+      <div className="min-h-screen bg-[#070B16] text-slate-200 flex items-center justify-center p-6">
+        <div className="text-center space-y-3">
+          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-violet-500 border-t-transparent" />
+          <p className="text-sm text-slate-400">Redirecting to login...</p>
+        </div>
+      </div>
+    );
   }
+
+  const isDashboardFocusMode = focusMode && activeTab === NavTab.Dashboard;
 
   return (
     <div className="min-h-screen flex bg-slate-50 text-slate-900 dark:bg-[#090D1A] dark:text-slate-100">
-      <Sidebar
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        mobileOpen={mobileNavOpen}
-        onCloseMobile={() => setMobileNavOpen(false)}
-        pendingCount={pendingCount}
-        overdueCount={overdueCount}
-        profile={settings.profile}
-        onLogout={handleLogout}
-      />
+      {!isDashboardFocusMode && (
+        <Sidebar
+          activeTab={activeTab}
+          onSelectTab={handleSelectTab}
+          mobileOpen={mobileNavOpen}
+          onCloseMobile={() => setMobileNavOpen(false)}
+          pendingCount={pendingCount}
+          overdueCount={overdueCount}
+          profile={settings.profile}
+          onLogout={handleLogout}
+        />
+      )}
 
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Bar */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-slate-200 dark:border-[#1D2844] bg-white/90 dark:bg-[#0B1020]/90 backdrop-blur-md px-4 sm:px-6 lg:px-8">
+        {!isDashboardFocusMode && (
+          <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-slate-200 dark:border-[#1D2844] bg-white/90 dark:bg-[#0B1020]/90 backdrop-blur-md px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -595,11 +707,12 @@ export default function App() {
               className="min-h-[40px] inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm shadow-violet-600/20 transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
             >
               <Plus className="h-4 w-4" />
-              <span className="hidden sm:inline">New Assignment</span>
+            <span className="hidden sm:inline">New Assignment</span>
               <span className="sm:hidden">New Task</span>
             </button>
           </div>
         </header>
+        )}
 
         {/* Main Content Viewport */}
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 max-w-7xl w-full mx-auto">
@@ -617,10 +730,14 @@ export default function App() {
                   subjects={subjects}
                   profile={settings.profile}
                   notifications={settings.notifications}
+                  focusMode={isDashboardFocusMode}
+                  modalOpen={assignmentModalOpen || confirmAction !== null}
+                  onToggleFocusMode={() => setFocusMode((prev) => !prev)}
                   onToggleComplete={handleToggleComplete}
                   onAddAssignment={() => openNewAssignmentModal()}
                   onEditAssignment={openEditAssignmentModal}
-                  onNavigate={setActiveTab}
+                  onNavigate={handleSelectTab}
+                  onAskAiHelp={handleAskAiHelp}
                 />
               )}
 
@@ -634,6 +751,7 @@ export default function App() {
                   onDeleteAssignment={(assignment) =>
                     setConfirmAction({ type: 'delete-assignment', assignment })
                   }
+                  onAskAiHelp={handleAskAiHelp}
                 />
               )}
 
@@ -646,6 +764,7 @@ export default function App() {
                   onDeleteSubject={(subject) =>
                     setConfirmAction({ type: 'delete-subject', subject })
                   }
+                  onAddAllStandardSubjects={handleAddAllStandardSubjects}
                   onToggleComplete={handleToggleComplete}
                   onAddAssignmentForSubject={(subjectId) =>
                     openNewAssignmentModal({ subjectId })
@@ -677,6 +796,20 @@ export default function App() {
                 />
               )}
 
+              {activeTab === NavTab.Tutor && (
+                <StudyTutorView
+                  authToken={authToken}
+                  subjects={subjects}
+                  assignments={assignments}
+                  profile={settings.profile}
+                  initialAssignmentId={selectedTutorAssignmentId}
+                />
+              )}
+
+              {activeTab === NavTab.Games && (
+                <LearningGamesView profile={settings.profile} />
+              )}
+
               {activeTab === NavTab.Settings && (
                 <SettingsView
                   settings={settings}
@@ -696,12 +829,13 @@ export default function App() {
       <AssignmentModal
         open={assignmentModalOpen}
         subjects={subjects}
+        existingAssignments={assignments}
         initialAssignment={editingAssignment}
         defaultDueDate={defaultDueDate}
         defaultSubjectId={defaultSubjectId}
         onClose={() => setAssignmentModalOpen(false)}
         onSave={handleSaveAssignment}
-        onOpenSubjectsPage={() => setActiveTab(NavTab.Subjects)}
+        onOpenSubjectsPage={() => handleSelectTab(NavTab.Subjects)}
       />
 
       {/* Confirmation Dialog */}
@@ -714,6 +848,22 @@ export default function App() {
         onConfirm={handleConfirmAction}
         onCancel={() => setConfirmAction(null)}
       />
+
+      {/* Student Welcome Trail & Graduation Hat Section Trail Animations */}
+      <AnimatePresence>
+        {welcomeSplash && (
+          <WelcomeSplashAnimation
+            key={welcomeSplash.triggerKey}
+            variant={welcomeSplash.variant}
+            sectionTitle={welcomeSplash.sectionTitle}
+            studentName={welcomeSplash.user.fullName}
+            gradeOrProgram={welcomeSplash.gradeOrProgram}
+            school={welcomeSplash.school}
+            isNewUser={welcomeSplash.isNewUser}
+            onComplete={() => setWelcomeSplash(null)}
+          />
+        )}
+      </AnimatePresence>
 
       {/* Toast Notification */}
       {toastMessage && (

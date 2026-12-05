@@ -2,7 +2,7 @@ import {
   createSampleAssignments,
   DEFAULT_SETTINGS,
   DEFAULT_SUBJECTS,
-} from '../data/sampleData';
+} from '../constants/plannerDefaults';
 import { Assignment, StudentSettings, Subject } from '../types/planner';
 
 const KEYS = {
@@ -105,14 +105,8 @@ export function restoreSamplePlannerData(): {
   subjects: Subject[];
   assignments: Assignment[];
 } {
-  const subjects = DEFAULT_SUBJECTS;
-  const assignments = createSampleAssignments();
-  try {
-    localStorage.setItem(KEYS.INITIALIZED, 'true');
-    localStorage.setItem(KEYS.SUBJECTS, JSON.stringify(subjects));
-    localStorage.setItem(KEYS.ASSIGNMENTS, JSON.stringify(assignments));
-  } catch {
-    // Ignore
-  }
-  return { subjects, assignments };
+  return {
+    subjects: DEFAULT_SUBJECTS,
+    assignments: createSampleAssignments(),
+  };
 }

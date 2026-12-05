@@ -246,13 +246,13 @@ export const WelcomePage: React.FC<WelcomePageProps> = ({
                 </div>
 
                 <div className="mt-8 pt-6 border-t border-[#1A2442] flex flex-wrap items-center gap-x-5 gap-y-2 text-xs sm:text-sm text-slate-400">
-                  <span>Assignments &amp; priorities</span>
+                  <span>Every grade (K–12 to PhD)</span>
                   <span aria-hidden="true">·</span>
-                  <span>Color-coded subjects</span>
+                  <span>20+ School subjects</span>
                   <span aria-hidden="true">·</span>
-                  <span>Monthly deadline calendar</span>
+                  <span>Strict Focus &amp; Pomodoro</span>
                   <span aria-hidden="true">·</span>
-                  <span>Weekly progress analytics</span>
+                  <span>Grade-aware AI Study Helper</span>
                 </div>
               </div>
 
@@ -350,21 +350,21 @@ export const WelcomePage: React.FC<WelcomePageProps> = ({
               <div className="pt-4 grid grid-cols-3 gap-4 border-t border-[#1A2442]">
                 <div>
                   <p className="font-display text-2xl font-bold text-white font-mono-nums">
-                    6+
+                    K–PhD
                   </p>
-                  <p className="mt-1 text-xs text-slate-400">Sample subjects ready</p>
+                  <p className="mt-1 text-xs text-slate-400">Every grade level supported</p>
                 </div>
                 <div>
                   <p className="font-display text-2xl font-bold text-white font-mono-nums">
-                    4
+                    20+
+                  </p>
+                  <p className="mt-1 text-xs text-slate-400">School subjects ready</p>
+                </div>
+                <div>
+                  <p className="font-display text-2xl font-bold text-white font-mono-nums">
+                    7
                   </p>
                   <p className="mt-1 text-xs text-slate-400">Integrated planning views</p>
-                </div>
-                <div>
-                  <p className="font-display text-2xl font-bold text-white font-mono-nums">
-                    100%
-                  </p>
-                  <p className="mt-1 text-xs text-slate-400">Private per-student space</p>
                 </div>
               </div>
             </div>

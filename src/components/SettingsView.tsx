@@ -1,5 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Moon, RotateCcw, Sun, Trash2 } from 'lucide-react';
+import {
+  ALL_GRADE_LEVEL_OPTIONS,
+  getGradeMeta,
+  GRADE_LEVEL_GROUPS,
+} from '../constants/gradeLevels';
 import { NotificationPreferences, StudentProfile, StudentSettings } from '../types/planner';
 
 interface SettingsViewProps {
@@ -27,6 +32,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   );
   const [profileError, setProfileError] = useState('');
   const [savedNotice, setSavedNotice] = useState(false);
+  const savedNoticeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (savedNoticeTimerRef.current !== null) {
+        window.clearTimeout(savedNoticeTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     setName(settings.profile.name);
@@ -38,26 +52,39 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedName = name.trim();
+    const trimmedGrade = gradeOrProgram.trim();
     const hours = Number(dailyGoalHours);
 
-    if (!trimmedName) {
-      setProfileError('Display name cannot be empty.');
+    if (trimmedName.length < 2 || trimmedName.length > 60 || !/[A-Za-z]/.test(trimmedName)) {
+      setProfileError('Display name must be 2–60 characters and include letters.');
       return;
     }
-    if (!Number.isFinite(hours) || hours < 0.5 || hours > 16) {
-      setProfileError('Daily study goal must be between 0.5 and 16 hours.');
+    if (!trimmedGrade) {
+      setProfileError('Please select a grade or education level.');
+      return;
+    }
+    if (!Number.isFinite(hours) || hours < 0.5 || hours > 14) {
+      setProfileError('Daily study goal must be between 0.5 and 14 hours.');
       return;
     }
 
+    const snappedHours = Math.round(hours * 2) / 2;
     setProfileError('');
     onUpdateProfile({
       name: trimmedName,
-      gradeOrProgram: gradeOrProgram.trim(),
-      school: school.trim(),
-      dailyGoalHours: hours,
+      gradeOrProgram: trimmedGrade,
+      school: school.trim().slice(0, 120),
+      dailyGoalHours: snappedHours,
     });
+    setDailyGoalHours(String(snappedHours));
     setSavedNotice(true);
-    window.setTimeout(() => setSavedNotice(false), 2500);
+    if (savedNoticeTimerRef.current !== null) {
+      window.clearTimeout(savedNoticeTimerRef.current);
+    }
+    savedNoticeTimerRef.current = window.setTimeout(() => {
+      setSavedNotice(false);
+      savedNoticeTimerRef.current = null;
+    }, 2500);
   };
 
   const toggleNotif = (key: keyof NotificationPreferences) => {
@@ -161,7 +188,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="number"
                 step="0.5"
                 min="0.5"
-                max="16"
+                max="14"
                 value={dailyGoalHours}
                 onChange={(e) => setDailyGoalHours(e.target.value)}
                 className="w-full min-h-[42px] rounded-xl border border-slate-200 dark:border-[#273556] bg-slate-50 dark:bg-[#0B1020] px-3.5 py-2 text-sm text-slate-900 dark:text-white font-mono-nums focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
@@ -178,6 +205,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <input
                 id="profile-school"
                 type="text"
+                maxLength={120}
                 value={school}
                 onChange={(e) => setSchool(e.target.value)}
                 placeholder="e.g., Northbridge Academy"
@@ -190,16 +218,41 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 htmlFor="profile-program"
                 className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5"
               >
-                Grade or Major
+                Grade / Education Level
               </label>
-              <input
+              <select
                 id="profile-program"
-                type="text"
-                value={gradeOrProgram}
-                onChange={(e) => setGradeOrProgram(e.target.value)}
-                placeholder="e.g., Grade 11 / Computer Science"
+                value={
+                  ALL_GRADE_LEVEL_OPTIONS.some((o) => o.value === gradeOrProgram)
+                    ? gradeOrProgram
+                    : '__custom__'
+                }
+                onChange={(e) => {
+                  const chosen = e.target.value;
+                  if (chosen === '__custom__') return;
+                  setGradeOrProgram(chosen);
+                  const meta = getGradeMeta(chosen);
+                  setDailyGoalHours(String(meta.defaultDailyGoalHours));
+                }}
                 className="w-full min-h-[42px] rounded-xl border border-slate-200 dark:border-[#273556] bg-slate-50 dark:bg-[#0B1020] px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
-              />
+              >
+                {!ALL_GRADE_LEVEL_OPTIONS.some((o) => o.value === gradeOrProgram) &&
+                  gradeOrProgram && (
+                    <option value="__custom__">{gradeOrProgram}</option>
+                  )}
+                {GRADE_LEVEL_GROUPS.map((group) => (
+                  <optgroup key={group.groupLabel} label={group.groupLabel}>
+                    {group.options.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                Calibrates the AI Study Helper, Pomodoro defaults, and recommended study goal.
+              </p>
             </div>
           </div>
 
@@ -299,7 +352,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             Data &amp; Storage
           </h2>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            All subjects, assignments, and settings are saved locally in your browser.
+            Your subjects, assignments, and settings are synced securely to your StudyFlow account.
           </p>
         </div>
 

@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BookOpen, Check, Pencil, Plus, Trash2, X } from 'lucide-react';
-import { SUBJECT_COLOR_PRESETS } from '../data/sampleData';
+import { BookOpen, Check, Library, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { DEFAULT_SUBJECTS, SUBJECT_COLOR_PRESETS } from '../constants/plannerDefaults';
 import { Assignment, Subject } from '../types/planner';
 import { formatShortDate, getRelativeDueLabel } from '../utils/dateUtils';
+import { TopicTrailHeader } from './TopicTrailHeader';
 
 interface SubjectsViewProps {
   subjects: Subject[];
@@ -10,6 +11,7 @@ interface SubjectsViewProps {
   onAddSubject: (name: string, color: string) => void;
   onUpdateSubject: (id: string, name: string, color: string) => void;
   onDeleteSubject: (subject: Subject) => void;
+  onAddAllStandardSubjects: () => void;
   onToggleComplete: (id: string) => void;
   onAddAssignmentForSubject: (subjectId: string) => void;
   onEditAssignment: (assignment: Assignment) => void;
@@ -21,6 +23,7 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
   onAddSubject,
   onUpdateSubject,
   onDeleteSubject,
+  onAddAllStandardSubjects,
   onToggleComplete,
   onAddAssignmentForSubject,
   onEditAssignment,
@@ -39,6 +42,17 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
       setSelectedSubjectId(subjects[0].id);
     }
   }, [subjects, selectedSubjectId]);
+
+  useEffect(() => {
+    if (!modalOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [modalOpen]);
 
   const subjectStats = useMemo(() => {
     return subjects.map((subj) => {
@@ -80,6 +94,10 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
       setFormError('Please enter a subject name.');
       return;
     }
+    if (trimmed.length < 2 || trimmed.length > 50 || !/[A-Za-z0-9]/.test(trimmed)) {
+      setFormError('Subject name must be 2–50 characters and include letters or numbers.');
+      return;
+    }
     const duplicate = subjects.some(
       (s) =>
         s.name.toLowerCase() === trimmed.toLowerCase() &&
@@ -111,14 +129,32 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={openCreateModal}
-          className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 px-4 py-2 text-sm font-semibold text-white shadow-md shadow-violet-600/20 transition-all whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Add Subject</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {DEFAULT_SUBJECTS.some(
+            (std) =>
+              !subjects.some(
+                (s) => s.name.toLowerCase() === std.name.toLowerCase()
+              )
+          ) && (
+            <button
+              type="button"
+              onClick={onAddAllStandardSubjects}
+              className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-[#273556] bg-white dark:bg-[#172038] hover:bg-slate-50 dark:hover:bg-[#1F2B4B] px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 transition-colors whitespace-nowrap"
+            >
+              <Library className="h-4 w-4 text-violet-500" />
+              <span>Add All School Subjects</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 px-4 py-2 text-sm font-semibold text-white shadow-md shadow-violet-600/20 transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Add Subject</span>
+          </button>
+        </div>
       </section>
 
       {subjects.length === 0 ? (
@@ -225,20 +261,18 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
           {selectedEntry && (
             <section className="xl:col-span-5 rounded-2xl border border-slate-200 dark:border-[#222E4B] bg-white dark:bg-[#11182C] p-6">
               <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100 dark:border-[#1E2945]">
-                <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
                   <span
                     className="h-4 w-4 rounded-full shrink-0"
                     style={{ backgroundColor: selectedEntry.subject.color }}
                     aria-hidden="true"
                   />
-                  <div className="min-w-0">
-                    <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white truncate">
-                      {selectedEntry.subject.name}
-                    </h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 font-mono-nums">
-                      {selectedEntry.pending} pending · {selectedEntry.completed} completed
-                    </p>
-                  </div>
+                  <TopicTrailHeader
+                    key={selectedEntry.subject.id}
+                    title={selectedEntry.subject.name}
+                    subtitle={`${selectedEntry.pending} pending · ${selectedEntry.completed} completed`}
+                    accentColor={selectedEntry.subject.color}
+                  />
                 </div>
 
                 <button
@@ -349,6 +383,7 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
                 <input
                   id="subject-name-input"
                   type="text"
+                  maxLength={50}
                   value={nameInput}
                   onChange={(e) => {
                     setNameInput(e.target.value);

@@ -17,7 +17,30 @@ export enum NavTab {
   Subjects = 'subjects',
   Calendar = 'calendar',
   Statistics = 'statistics',
+  Tutor = 'tutor',
+  Games = 'games',
   Settings = 'settings',
+}
+
+export type TutorHelpMode =
+  | 'explain'
+  | 'step-by-step'
+  | 'hint'
+  | 'check-work'
+  | 'quiz'
+  | 'study-tips';
+
+export interface TutorSource {
+  title: string;
+  url: string;
+}
+
+export interface TutorChatMessage {
+  id: string;
+  role: 'user' | 'model';
+  text: string;
+  sources?: TutorSource[];
+  createdAt: string;
 }
 
 export interface Subject {

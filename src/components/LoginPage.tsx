@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Eye,
@@ -11,7 +11,7 @@ import { AuthUser } from '../types/planner';
 import { loginAccount, requestPasswordReset } from '../utils/api';
 
 interface LoginPageProps {
-  onSuccess: (user: AuthUser, token: string) => void;
+  onSuccess: (user: AuthUser, token: string, meta?: { isNewUser?: boolean }) => void;
   onGoToSignUp: () => void;
   onBackToWelcome: () => void;
   noticeMessage?: string | null;
@@ -39,6 +39,17 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   } | null>(null);
   const [resetLoading, setResetLoading] = useState(false);
 
+  useEffect(() => {
+    if (!forgotOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setForgotOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [forgotOpen]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedEmail = email.trim().toLowerCase();
@@ -60,7 +71,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         password,
         rememberMe,
       });
-      onSuccess(result.user, result.token);
+      onSuccess(result.user, result.token, { isNewUser: false });
     } catch (err) {
       setError(
         err instanceof Error

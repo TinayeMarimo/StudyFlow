@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Bot,
   Check,
   Pencil,
   Plus,
@@ -27,6 +28,7 @@ interface AssignmentsViewProps {
   onAddAssignment: () => void;
   onEditAssignment: (assignment: Assignment) => void;
   onDeleteAssignment: (assignment: Assignment) => void;
+  onAskAiHelp: (assignment: Assignment) => void;
 }
 
 export const AssignmentsView: React.FC<AssignmentsViewProps> = ({
@@ -36,6 +38,7 @@ export const AssignmentsView: React.FC<AssignmentsViewProps> = ({
   onAddAssignment,
   onEditAssignment,
   onDeleteAssignment,
+  onAskAiHelp,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [subjectFilter, setSubjectFilter] = useState<string>('all');
@@ -336,6 +339,14 @@ export const AssignmentsView: React.FC<AssignmentsViewProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0 pl-8 sm:pl-0">
+                  <button
+                    type="button"
+                    onClick={() => onAskAiHelp(item)}
+                    className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border border-violet-500/30 bg-violet-500/10 px-3 py-1.5 text-xs font-semibold text-violet-700 dark:text-violet-300 hover:bg-violet-500/20 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
+                  >
+                    <Bot className="h-3.5 w-3.5" />
+                    <span>Ask AI</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => onToggleComplete(item.id)}

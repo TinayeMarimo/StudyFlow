@@ -13,8 +13,8 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
   subjects,
   dailyGoalHours,
 }) => {
-  const now = new Date();
-  const weekDays = useMemo(() => getCurrentWeekDays(now), [toLocalDateString(now)]);
+  const todayStr = toLocalDateString(new Date());
+  const weekDays = useMemo(() => getCurrentWeekDays(new Date()), [todayStr]);
   const weekDateSet = useMemo(() => new Set(weekDays.map((d) => d.dateStr)), [weekDays]);
 
   const metrics = useMemo(() => {

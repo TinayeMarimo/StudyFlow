@@ -1,4 +1,11 @@
-import { Assignment, AuthUser, StudentSettings, Subject } from '../types/planner';
+import {
+  Assignment,
+  AuthUser,
+  StudentSettings,
+  Subject,
+  TutorHelpMode,
+  TutorSource,
+} from '../types/planner';
 
 const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
@@ -19,6 +26,12 @@ async function parseJsonSafe<T>(res: Response): Promise<T & { error?: string }> 
     return (await res.json()) as T & { error?: string };
   } catch {
     return {} as T & { error?: string };
+  }
+}
+
+function notifyIfUnauthorized(res: Response): void {
+  if (res.status === 401 && typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('studyflow:auth-expired'));
   }
 }
 
@@ -52,6 +65,8 @@ export async function signUpAccount(payload: {
   password: string;
   confirmPassword: string;
   acceptTerms: boolean;
+  gradeLevel?: string;
+  school?: string;
 }): Promise<AuthResponse> {
   const res = await fetch(`${API_BASE}/api/auth/signup`, {
     method: 'POST',
@@ -113,6 +128,7 @@ export async function fetchPlannerData(token: string | null): Promise<PlannerSta
     credentials: 'include',
     headers: buildHeaders(token),
   });
+  notifyIfUnauthorized(res);
   const data = await parseJsonSafe<PlannerStatePayload>(res);
   if (!res.ok) {
     throw new Error(data.error || 'Failed to load your planner data.');
@@ -130,8 +146,84 @@ export async function savePlannerDataToServer(
     headers: buildHeaders(token, true),
     body: JSON.stringify(payload),
   });
+  notifyIfUnauthorized(res);
   if (!res.ok) {
     const data = await parseJsonSafe<Record<string, unknown>>(res);
     throw new Error(data.error || 'Failed to save planner changes.');
   }
+}
+
+export async function askStudyTutor(
+  token: string | null,
+  payload: {
+    messages: { role: 'user' | 'model'; text: string }[];
+    subjectName?: string;
+    gradeLevel?: string;
+    helpMode: TutorHelpMode;
+    fastMode?: boolean;
+    useSearch?: boolean;
+    assignmentContext?: {
+      title: string;
+      description: string;
+      dueDate: string;
+      priority: string;
+    } | null;
+  }
+): Promise<{ reply: string; sources: TutorSource[] }> {
+  const res = await fetch('/api/ai/tutor', {
+    method: 'POST',
+    credentials: 'include',
+    headers: buildHeaders(token, true),
+    body: JSON.stringify(payload),
+  });
+  notifyIfUnauthorized(res);
+  const data = await parseJsonSafe<{ reply?: string; sources?: TutorSource[] }>(res);
+  if (!res.ok || !data.reply) {
+    throw new Error(
+      data.error || 'Unable to reach the AI Study Helper right now.'
+    );
+  }
+  return {
+    reply: data.reply,
+    sources: Array.isArray(data.sources) ? data.sources : [],
+  };
+}
+
+export async function transcribeAudioClip(
+  token: string | null,
+  payload: { audioBase64: string; mimeType: string }
+): Promise<string> {
+  const res = await fetch('/api/ai/transcribe', {
+    method: 'POST',
+    credentials: 'include',
+    headers: buildHeaders(token, true),
+    body: JSON.stringify(payload),
+  });
+  notifyIfUnauthorized(res);
+  const data = await parseJsonSafe<{ transcript?: string }>(res);
+  if (!res.ok || typeof data.transcript !== 'string') {
+    throw new Error(
+      data.error || 'Unable to transcribe audio right now.'
+    );
+  }
+  return data.transcript;
+}
+
+export async function createLiveVoiceTicket(
+  token: string | null
+): Promise<string> {
+  const res = await fetch('/api/ai/live-ticket', {
+    method: 'POST',
+    credentials: 'include',
+    headers: buildHeaders(token, true),
+    body: JSON.stringify({}),
+  });
+  notifyIfUnauthorized(res);
+  const data = await parseJsonSafe<{ ticket?: string }>(res);
+  if (!res.ok || !data.ticket) {
+    throw new Error(
+      data.error || 'Unable to start live voice session.'
+    );
+  }
+  return data.ticket;
 }

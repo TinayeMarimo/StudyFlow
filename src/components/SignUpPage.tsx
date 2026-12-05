@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Check,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -8,11 +9,15 @@ import {
   Loader2,
   X,
 } from 'lucide-react';
+import {
+  checkPasswordRules,
+  GRADE_LEVEL_GROUPS,
+} from '../constants/gradeLevels';
 import { AuthUser } from '../types/planner';
 import { signUpAccount } from '../utils/api';
 
 interface SignUpPageProps {
-  onSuccess: (user: AuthUser, token: string) => void;
+  onSuccess: (user: AuthUser, token: string, meta?: { isNewUser?: boolean }) => void;
   onGoToLogin: () => void;
   onBackToWelcome: () => void;
 }
@@ -24,6 +29,8 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
 }) => {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
+  const [gradeLevel, setGradeLevel] = useState('Grade 10 · High School');
+  const [school, setSchool] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [acceptTerms, setAcceptTerms] = useState(false);
@@ -42,23 +49,52 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
   }>({});
   const [loading, setLoading] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
+  const redirectTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current !== null) {
+        window.clearTimeout(redirectTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!termsModalOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setTermsModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [termsModalOpen]);
+
+  const passwordRules = checkPasswordRules(password);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedName = fullName.trim();
     const trimmedEmail = email.trim().toLowerCase();
+    const emailLocal = trimmedEmail.split('@')[0] || '';
     const errors: typeof fieldErrors = {};
 
-    if (trimmedName.length < 2) {
-      errors.fullName = 'Please enter your full name (at least 2 characters).';
+    if (trimmedName.length < 2 || trimmedName.length > 60 || !/[A-Za-z]/.test(trimmedName)) {
+      errors.fullName = 'Please enter your full name (2–60 letters).';
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       errors.email = 'Please enter a valid email address.';
     }
-    if (password.length < 8) {
-      errors.password = 'Password must be at least 8 characters long.';
-    } else if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) {
-      errors.password = 'Include at least one letter and one number.';
+    if (!passwordRules.minLength) {
+      errors.password = 'Password must be 8–128 characters long.';
+    } else if (!passwordRules.noSpaces) {
+      errors.password = 'Password cannot contain spaces.';
+    } else if (!passwordRules.hasUpper || !passwordRules.hasLower || !passwordRules.hasDigit) {
+      errors.password = 'Include uppercase, lowercase, and at least one number.';
+    } else if (!passwordRules.notCommon) {
+      errors.password = 'Please choose a stronger, less common password.';
+    } else if (emailLocal.length >= 4 && password.toLowerCase().includes(emailLocal)) {
+      errors.password = 'Password cannot contain your email username.';
     }
     if (confirmPassword !== password) {
       errors.confirmPassword = 'Passwords do not match.';
@@ -81,13 +117,16 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
         password,
         confirmPassword,
         acceptTerms,
+        gradeLevel,
+        school: school.trim() || undefined,
       });
       setSuccessMessage(
-        result.message || 'Account created successfully! Opening your planner...'
+        result.message || 'Account created! Launching your StudyFlow welcome...'
       );
-      window.setTimeout(() => {
-        onSuccess(result.user, result.token);
-      }, 900);
+      redirectTimerRef.current = window.setTimeout(() => {
+        redirectTimerRef.current = null;
+        onSuccess(result.user, result.token, { isNewUser: true });
+      }, 280);
     } catch (err) {
       setFieldErrors({
         general:
@@ -206,6 +245,51 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
               )}
             </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label
+                  htmlFor="signup-grade"
+                  className="block text-sm font-medium text-slate-200 mb-1.5"
+                >
+                  Grade / Education Level
+                </label>
+                <select
+                  id="signup-grade"
+                  value={gradeLevel}
+                  onChange={(e) => setGradeLevel(e.target.value)}
+                  className="w-full min-h-[44px] rounded-xl border border-[#27355E] bg-[#080D1B] px-3 py-2.5 text-sm text-white focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+                >
+                  {GRADE_LEVEL_GROUPS.map((group) => (
+                    <optgroup key={group.groupLabel} label={group.groupLabel}>
+                      {group.options.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="signup-school"
+                  className="block text-sm font-medium text-slate-200 mb-1.5"
+                >
+                  School <span className="text-slate-400 font-normal">(optional)</span>
+                </label>
+                <input
+                  id="signup-school"
+                  type="text"
+                  maxLength={120}
+                  value={school}
+                  onChange={(e) => setSchool(e.target.value)}
+                  placeholder="e.g., Oakwood High"
+                  className="w-full min-h-[44px] rounded-xl border border-[#27355E] bg-[#080D1B] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+                />
+              </div>
+            </div>
+
             <div>
               <label
                 htmlFor="signup-password"
@@ -225,7 +309,7 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
                       setFieldErrors((p) => ({ ...p, password: undefined }));
                     }
                   }}
-                  placeholder="At least 8 characters"
+                  placeholder="Strong password (8+ chars)"
                   className="w-full min-h-[44px] rounded-xl border border-[#27355E] bg-[#080D1B] pl-3.5 pr-11 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
                 />
                 <button
@@ -241,11 +325,30 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
                   )}
                 </button>
               </div>
-              <p className="mt-1 text-xs text-slate-400">
-                Use 8+ characters with at least one letter and one number.
-              </p>
+              <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                {[
+                  { ok: passwordRules.minLength, label: '8+ characters' },
+                  { ok: passwordRules.hasUpper, label: 'Uppercase letter' },
+                  { ok: passwordRules.hasLower, label: 'Lowercase letter' },
+                  { ok: passwordRules.hasDigit, label: 'At least 1 number' },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    className={`flex items-center gap-1.5 ${
+                      item.ok ? 'text-emerald-400' : 'text-slate-400'
+                    }`}
+                  >
+                    <Check
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        item.ok ? 'opacity-100' : 'opacity-35'
+                      }`}
+                    />
+                    <span>{item.label}</span>
+                  </div>
+                ))}
+              </div>
               {fieldErrors.password && (
-                <p className="mt-1 text-xs font-medium text-red-400">
+                <p className="mt-1.5 text-xs font-medium text-red-400">
                   {fieldErrors.password}
                 </p>
               )}

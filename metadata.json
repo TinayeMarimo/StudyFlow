@@ -1,6 +1,6 @@
 {
   "name": "StudyFlow",
   "description": "A modern student planner dashboard for organizing subjects, homework assignments, deadlines, and academic progress.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

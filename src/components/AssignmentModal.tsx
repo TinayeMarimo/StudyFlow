@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
+import { isValidCalendarDateString } from '../constants/gradeLevels';
 import { Assignment, Priority, Subject } from '../types/planner';
 import { toLocalDateString } from '../utils/dateUtils';
 
 interface AssignmentModalProps {
   open: boolean;
   subjects: Subject[];
+  existingAssignments?: Assignment[];
   initialAssignment: Assignment | null;
   defaultDueDate?: string;
   defaultSubjectId?: string;
@@ -24,6 +26,7 @@ interface AssignmentModalProps {
 export const AssignmentModal: React.FC<AssignmentModalProps> = ({
   open,
   subjects,
+  existingAssignments = [],
   initialAssignment,
   defaultDueDate,
   defaultSubjectId,
@@ -78,16 +81,32 @@ export const AssignmentModal: React.FC<AssignmentModalProps> = ({
 
     if (!trimmedTitle) {
       nextErrors.title = 'Please enter an assignment title.';
-    } else if (trimmedTitle.length < 2) {
-      nextErrors.title = 'Title must be at least 2 characters.';
+    } else if (trimmedTitle.length < 2 || trimmedTitle.length > 120) {
+      nextErrors.title = 'Title must be between 2 and 120 characters.';
+    } else if (!/[A-Za-z0-9]/.test(trimmedTitle)) {
+      nextErrors.title = 'Title must include letters or numbers.';
+    } else if (
+      existingAssignments.some(
+        (a) =>
+          a.id !== initialAssignment?.id &&
+          !a.completed &&
+          a.subjectId === subjectId &&
+          a.dueDate === dueDate &&
+          a.title.trim().toLowerCase() === trimmedTitle.toLowerCase()
+      )
+    ) {
+      nextErrors.title =
+        'An active assignment with this exact title and due date already exists.';
     }
 
-    if (!subjectId) {
-      nextErrors.subjectId = 'Please choose a subject.';
+    if (!subjectId || (subjects.length > 0 && !subjects.some((s) => s.id === subjectId))) {
+      nextErrors.subjectId = 'Please choose a valid subject.';
     }
 
     if (!dueDate) {
       nextErrors.dueDate = 'Please select a due date.';
+    } else if (!isValidCalendarDateString(dueDate)) {
+      nextErrors.dueDate = 'Please select a valid calendar date.';
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -99,7 +118,7 @@ export const AssignmentModal: React.FC<AssignmentModalProps> = ({
       id: initialAssignment?.id,
       title: trimmedTitle,
       subjectId,
-      description: description.trim(),
+      description: description.trim().slice(0, 1500),
       dueDate,
       priority,
     });
@@ -139,15 +158,21 @@ export const AssignmentModal: React.FC<AssignmentModalProps> = ({
 
         <form onSubmit={validateAndSubmit} noValidate className="mt-5 space-y-4">
           <div>
-            <label
-              htmlFor="assignment-title"
-              className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5"
-            >
-              Assignment Title <span className="text-red-500">*</span>
-            </label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label
+                htmlFor="assignment-title"
+                className="block text-sm font-medium text-slate-700 dark:text-slate-200"
+              >
+                Assignment Title <span className="text-red-500">*</span>
+              </label>
+              <span className="text-[11px] font-mono-nums text-slate-400">
+                {title.length}/120
+              </span>
+            </div>
             <input
               id="assignment-title"
               type="text"
+              maxLength={120}
               value={title}
               onChange={(e) => {
                 setTitle(e.target.value);
@@ -265,15 +290,21 @@ export const AssignmentModal: React.FC<AssignmentModalProps> = ({
           </div>
 
           <div>
-            <label
-              htmlFor="assignment-description"
-              className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5"
-            >
-              Description <span className="text-slate-400 font-normal">(optional)</span>
-            </label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label
+                htmlFor="assignment-description"
+                className="block text-sm font-medium text-slate-700 dark:text-slate-200"
+              >
+                Description <span className="text-slate-400 font-normal">(optional)</span>
+              </label>
+              <span className="text-[11px] font-mono-nums text-slate-400">
+                {description.length}/1500
+              </span>
+            </div>
             <textarea
               id="assignment-description"
               rows={3}
+              maxLength={1500}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Chapters to review, rubric notes, or submission instructions..."
