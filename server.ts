@@ -485,6 +485,37 @@ function sanitizeUser(user: StoredUser) {
 async function startServer() {
   const app = express();
   app.set('trust proxy', 1);
+
+  const allowedOrigins = new Set([
+    'https://sf2.online',
+    'https://www.sf2.online',
+  ]);
+
+  app.use((req, res, next) => {
+    const origin = req.headers.origin;
+
+    if (origin && allowedOrigins.has(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+      res.setHeader(
+        'Access-Control-Allow-Methods',
+        'GET, POST, PUT, PATCH, DELETE, OPTIONS'
+      );
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        'Content-Type, Authorization, X-Requested-With'
+      );
+    }
+
+    if (req.method === 'OPTIONS') {
+      res.sendStatus(204);
+      return;
+    }
+
+    next();
+  });
+
   app.use(express.json({ limit: '1mb' }));
 
   app.post('/api/auth/signup', (req: Request, res: Response) => {

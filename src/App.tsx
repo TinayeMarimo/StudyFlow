@@ -17,13 +17,14 @@ const DEFAULT_SETTINGS: StudentSettings = {
   theme: 'dark',
   profile: {
     name: 'Student',
-    email: '',
+    gradeOrProgram: '',
+    school: '',
     dailyGoalHours: 2,
   },
   notifications: {
-    dueSoon: true,
+    deadlineReminders: true,
     overdueAlerts: true,
-    dailyDigest: false,
+    weeklySummary: false,
   },
 };
 import {

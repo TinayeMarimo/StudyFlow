@@ -1,5 +1,7 @@
 import { Assignment, AuthUser, StudentSettings, Subject } from '../types/planner';
 
+const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+
 export interface PlannerStatePayload {
   subjects: Subject[];
   assignments: Assignment[];
@@ -34,7 +36,7 @@ function buildHeaders(token: string | null, includeJson = false): HeadersInit {
 }
 
 export async function fetchCurrentUser(token: string | null): Promise<AuthUser | null> {
-  const res = await fetch('/api/auth/me', {
+  const res = await fetch(`${API_BASE}/api/auth/me`, {
     method: 'GET',
     credentials: 'include',
     headers: buildHeaders(token),
@@ -51,7 +53,7 @@ export async function signUpAccount(payload: {
   confirmPassword: string;
   acceptTerms: boolean;
 }): Promise<AuthResponse> {
-  const res = await fetch('/api/auth/signup', {
+  const res = await fetch(`${API_BASE}/api/auth/signup`, {
     method: 'POST',
     credentials: 'include',
     headers: buildHeaders(null, true),
@@ -69,7 +71,7 @@ export async function loginAccount(payload: {
   password: string;
   rememberMe: boolean;
 }): Promise<AuthResponse> {
-  const res = await fetch('/api/auth/login', {
+  const res = await fetch(`${API_BASE}/api/auth/login`, {
     method: 'POST',
     credentials: 'include',
     headers: buildHeaders(null, true),
@@ -83,7 +85,7 @@ export async function loginAccount(payload: {
 }
 
 export async function logoutAccount(token: string | null): Promise<void> {
-  await fetch('/api/auth/logout', {
+  await fetch(`${API_BASE}/api/auth/logout`, {
     method: 'POST',
     credentials: 'include',
     headers: buildHeaders(token, true),
@@ -92,7 +94,7 @@ export async function logoutAccount(token: string | null): Promise<void> {
 }
 
 export async function requestPasswordReset(email: string): Promise<string> {
-  const res = await fetch('/api/auth/forgot-password', {
+  const res = await fetch(`${API_BASE}/api/auth/forgot-password`, {
     method: 'POST',
     credentials: 'include',
     headers: buildHeaders(null, true),
@@ -106,7 +108,7 @@ export async function requestPasswordReset(email: string): Promise<string> {
 }
 
 export async function fetchPlannerData(token: string | null): Promise<PlannerStatePayload> {
-  const res = await fetch('/api/planner', {
+  const res = await fetch(`${API_BASE}/api/planner`, {
     method: 'GET',
     credentials: 'include',
     headers: buildHeaders(token),
@@ -122,7 +124,7 @@ export async function savePlannerDataToServer(
   token: string | null,
   payload: PlannerStatePayload
 ): Promise<void> {
-  const res = await fetch('/api/planner', {
+  const res = await fetch(`${API_BASE}/api/planner`, {
     method: 'PUT',
     credentials: 'include',
     headers: buildHeaders(token, true),
